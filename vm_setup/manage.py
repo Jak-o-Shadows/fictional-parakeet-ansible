@@ -3,6 +3,8 @@ import os
 import pathlib
 import datetime
 import os
+import shutil
+import stat
 import subprocess
 import sys
 
@@ -61,6 +63,19 @@ def launch_vm(
     return subprocess.run(command).returncode
 
 
+def create_overlay(filepath_base: pathlib.Path, filepath_overlay: pathlib.Path) -> int:
+    return subprocess.run(
+        [
+            QEMU_IMG_EXE,
+            "create",
+            "-f", "qcow2",
+            "-b", str(filepath_base),
+            "-F", "qcow2",
+            str(filepath_overlay),
+        ]
+    ).returncode
+
+
 def install(filename_disk: str, dir_disk: pathlib.Path, filepath_iso: pathlib.Path, disk_size: str) -> int:
 
     filepath_disk = dir_disk / filename_disk
@@ -115,19 +130,23 @@ def next_checkpoint_path(dir_vm: pathlib.Path) -> pathlib.Path:
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d-%H%MZ")
     return dir_vm / f"checkpoint-{timestamp}.qcow2"
 
+def next_live_checkpoint_path(dir_vm: pathlib.Path) -> pathlib.Path:
+    timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d-%H%MZ")
+    return dir_vm / f"live-checkpoint-{timestamp}.qcow2"
+
 
 def checkpoint(dir_vm: pathlib.Path) -> int:
     """
     Checkpoint the current VM.
 
     Steps:
-     1. Create a temporarily-named qcow2 overlay backed by the current image.
+     1. Create a temporary qcow2 overlay backed by the live image (or current image if no live image exists).
      2. Launch the VM from that checkpoint & let the user update
-     3. After shutdown, prompt the user to promote the checkpoint to the current image.
-       * If the user declines, delete the temporary checkpoint and leave the current image unchanged.
+     3. After shutdown, prompt the user to save the updated image as a checkpoint.
+       * If the user declines, delete the temporary image and leave the live image unchanged.
 
-    This order is required, as checkpoints MAY NOT change. They are also REQUIRED TO CONTINUE TO EXIST.
-    Hence we cannot update a temporary one, then checkpoint - we must checkpoint first, then update the checkpoint.
+    Promoted checkpoints are immutable copies of the updated image. Their backing images
+    must remain in place for the qcow2 chain to remain valid.
 
     Parameters
     ----------
@@ -137,29 +156,38 @@ def checkpoint(dir_vm: pathlib.Path) -> int:
     Returns
     -------
     int
-        Return code from QEMU, or 0 if the checkpoint was promoted successfully.
+        Return code from QEMU or qemu-img, or 0 if promotion succeeded.
     """
 
     filepath_current_base = current_image(dir_vm)
+    """Starting disk"""
+    filepath_live_checkpoint = next_live_checkpoint_path(dir_vm)
+    """Filepath for the checkpoint to use as a base for the new update. A separate filepath as the current_base is dynamic"""
     filepath_temp_checkpoint = dir_vm / FILENAME_TEMP_DISK
+    """Temporary filepath for overlays"""
+    filepath_destination = next_checkpoint_path(dir_vm)
+    """Filepath for the final read-only checkpoint"""
 
-    if filepath_temp_checkpoint.exists():
-        raise FileExistsError(
-            f"{filepath_temp_checkpoint} already exists. Inspect or remove that unfinished "
-            "temporary image before starting another checkpoint."
-        )
+    print(f"{filepath_current_base=}")
+    print(f"{filepath_live_checkpoint=}")
+    print(f"{filepath_temp_checkpoint=}")
+    print(f"{filepath_destination=}")
 
-    print(f"Creating {filepath_temp_checkpoint.name} backed by {filepath_current_base.name}.")
-    result = subprocess.run(
-        [
-            QEMU_IMG_EXE,
-            "create",
-            "-f", "qcow2", "-b", str(filepath_current_base),
-            "-F", "qcow2", str(filepath_temp_checkpoint),
-        ]
-    )
-    if result.returncode != 0:
-        return result.returncode
+    for filepath in [filepath_live_checkpoint, filepath_temp_checkpoint, filepath_destination]:
+        if filepath.exists():
+            raise FileExistsError(f"{filepath} already exists. Remove that image before starting another checkpoint.")
+
+    # Must snapshot the current image to use as a backing file
+    result = create_overlay(filepath_current_base, filepath_live_checkpoint)
+    filepath_live_checkpoint.chmod(stat.S_IREAD)
+    if result != 0:
+        return result
+
+    # Then create the overlay which we will update and promote if the user confirms
+    print(f"Creating {filepath_temp_checkpoint.name} backed by {filepath_live_checkpoint.name}.")
+    result = create_overlay(filepath_live_checkpoint, filepath_temp_checkpoint)
+    if result != 0:
+        return result
 
     print("The VM will start from the temporary overlay. Update, then shut it down.")
     return_code = launch_vm(filepath_temp_checkpoint, snapshot=False)
@@ -180,11 +208,35 @@ def checkpoint(dir_vm: pathlib.Path) -> int:
         print("Update discarded; the previous checkpoint remains current.")
         return 0
 
-    destination = next_checkpoint_path(dir_vm)
-    filepath_temp_checkpoint.replace(destination)
-    set_current_image(dir_vm, destination)
-    print(f"Checkpoint promoted: {destination.name}")
+    # Copy the temp checkpoint to a new file, and make it read only
+    filepath_temp_checkpoint.rename(filepath_destination)
+    filepath_destination.chmod(stat.S_IREAD)
+
+    # Replace the live overlay with a fresh overlay backed by the new checkpoint.
+    filepath_current_base.unlink()
+    result = create_overlay(filepath_destination, filepath_current_base)
+    if result != 0:
+        return result
+
+    set_current_image(dir_vm, filepath_current_base)
+    print(f"Checkpoint promoted: {filepath_current_base.name}")
     return 0
+
+
+def start(dir_vm: pathlib.Path) -> int:
+    filepath_current = current_image(dir_vm)
+    filepath_live_checkpoint = dir_vm / FILENAME_LIVE_CHECKPOINT
+
+    if not filepath_live_checkpoint.exists():
+        print(
+            f"Creating {filepath_live_checkpoint.name} backed by "
+            f"{filepath_current.name}."
+        )
+        result = create_overlay(filepath_current, filepath_live_checkpoint)
+        if result != 0:
+            return result
+
+    return launch_vm(filepath_live_checkpoint, snapshot=False)
 
 
 def main() -> int:
@@ -217,7 +269,7 @@ def main() -> int:
     # `start` Subcommand
     commands.add_parser(
         "start",
-        help="start the current baseline without saving disk changes",
+        help="start the persistent writable live image",
     )
 
     # `checkpoint` Subcommand
@@ -240,8 +292,7 @@ def main() -> int:
                 disk_size=args.disk_size,
             )
         case "start":
-            image = current_image(dir_vm)
-            return launch_vm(filepath_disk=image, snapshot=True)
+            return start(dir_vm)
         case "checkpoint":
             return checkpoint(dir_vm)
         case _:

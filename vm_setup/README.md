@@ -19,15 +19,15 @@ The disk is `installed.qcow2` and defaults to 10G. Set `--disk-size` after `inst
 ### Checkpoint before updating
 
 1. Run `python manage.py --dir-vm "C:\VirtualMachines\YourNewFolder" checkpoint`.
-2. The script creates `checkpoint-temp.qcow2` as a qcow2 overlay backed by the current image, then boots the overlay. On the first checkpoint, the backing image is `installed.qcow2`.
+2. The script creates `checkpoint-temp.qcow2` as a qcow2 overlay backed by `live-checkpoint.qcow2` if it exists, or by the current image otherwise, then boots the overlay.
 3. Update the guest VM, then shut it down.
 4. When prompted, enter `y` to promote the temporary image, or press Enter to discard it and keep the previous image.
 
-On promotion, the temporary image is renamed to `checkpoint-<UTC date and time>.qcow2`, and its filename is recorded in `current.txt`. Each checkpoint depends on its backing image, so keep the base image and all earlier checkpoints in place. If QEMU exits with an error, the temporary image is left in place for inspection.
+On promotion, the updated temporary image is copied to `checkpoint-<UTC date and time>.qcow2`, made read-only, and recorded in `current.txt`. The updated temporary image itself becomes the new writable `live-checkpoint.qcow2`. If it was based on an earlier live image, that backing layer is renamed to `live-checkpoint-<UTC timestamp>.qcow2` and made read-only so both copies retain a valid backing chain. Keep the base image and all earlier checkpoint/backing layers in place. If QEMU exits with an error, the temporary image is left in place for inspection.
 
 ### Start a VM
 
-Start the current image in snapshot mode with `python manage.py --dir-vm "C:\VirtualMachines\YourNewFolder" start`. Changes made during this run are discarded when the VM exits.
+Run `python manage.py --dir-vm "C:\VirtualMachines\YourNewFolder" start` to create (if needed) and start the persistent writable `live-checkpoint.qcow2` image. Changes made during this run are retained and included in the next checkpoint.
 
 ### Branching off
 
