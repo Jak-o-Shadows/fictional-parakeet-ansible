@@ -1,0 +1,5 @@
+---
+- name: Install prerequisites for VS Code Remote - SSH
+  package:
+    name: "{{ remote_vscode_packages }}"
+    state: present

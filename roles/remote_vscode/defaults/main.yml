@@ -1,0 +1,10 @@
+---
+remote_vscode_packages:
+  - bash
+  - ca-certificates
+  - curl
+  - glibc
+  - gzip
+  - libstdc++
+  - python3
+  - tar
