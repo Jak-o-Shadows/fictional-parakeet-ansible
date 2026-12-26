@@ -19,20 +19,53 @@ Create a disk and launch the installer with :code:`python manage.py --dir-vm "C:
 
 The disk is :code:`installed.qcow2` and defaults to 10G. Set :code:`--disk-size` after :code:`install` to choose another size, for example :code:`--disk-size 40G`.
 
+Image files and checkpoint workflow
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The diagram shows how the image files relate during an update. The timestamped live-checkpoint is a copy used as the update overlay's backing file. If the current image is itself an overlay, that copy retains its earlier backing-file reference, so keep those earlier images too.
+
+.. graphviz::
+
+   digraph checkpoint_files {
+     graph [rankdir=TB, nodesep=0.5, ranksep=0.7];
+     node [shape=box, style="rounded"];
+     edge [fontsize=10];
+
+     current_txt [label="current.txt\n(current image filename)"];
+     current_before [label="Current image\n(installed.qcow2 initially;\nthen the file named by current.txt)"];
+     snapshot_copy [label="live-checkpoint-<UTC>.qcow2\n(read-only file copy)"];
+     temp_overlay [label="checkpoint-temp.qcow2\n(writable update overlay)"];
+     checkpoint [label="checkpoint-<UTC>.qcow2\n(read-only promoted checkpoint)"];
+     current_after [label="Current image\n(same filename, recreated as\na writable overlay)"];
+
+     current_txt -> current_before [
+       style=dashed,
+       label="selects\n(absent initially: installed.qcow2)"
+     ];
+     current_before -> snapshot_copy [label="copy"];
+     snapshot_copy -> temp_overlay [label="create overlay\n(backing file)"];
+     temp_overlay -> checkpoint [label="rename on promotion;\nmake read-only"];
+     current_before -> current_after [label="delete old file;\nreuse its filename"];
+     checkpoint -> current_after [label="create writable overlay\n(backed by checkpoint)"];
+     current_after -> current_txt [label="record filename"];
+   }
+
+The fixed :code:`live-checkpoint.qcow2` used by :code:`start` is separate and is not part of this checkpoint flow.
+
 Checkpoint before updating
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 1. Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" checkpoint`.
-2. The script creates :code:`checkpoint-temp.qcow2` as a qcow2 overlay backed by :code:`live-checkpoint.qcow2` if it exists, or by the current image otherwise, then boots the overlay.
+2. The script copies the current image (the file named by :code:`current.txt`, or :code:`installed.qcow2` initially) to a timestamped read-only :code:`live-checkpoint-<UTC>.qcow2`, then creates :code:`checkpoint-temp.qcow2` as an overlay backed by that copy.
 3. Update the guest VM, then shut it down.
 4. When prompted, enter :code:`y` to promote the temporary image, or press Enter to discard it and keep the previous image.
 
-On promotion, the updated temporary image is copied to :code:`checkpoint-<UTC date and time>.qcow2`, made read-only, and recorded in :code:`current.txt`. The updated temporary image itself becomes the new writable :code:`live-checkpoint.qcow2`. If it was based on an earlier live image, that backing layer is renamed to :code:`live-checkpoint-<UTC timestamp>.qcow2` and made read-only so both copies retain a valid backing chain. Keep the base image and all earlier checkpoint/backing layers in place. If QEMU exits with an error, the temporary image is left in place for inspection.
+On promotion, :code:`checkpoint-temp.qcow2` is renamed to :code:`checkpoint-<UTC>.qcow2` and made read-only. The old current image is deleted and recreated at the same path as a writable overlay backed by the new checkpoint; :code:`current.txt` records that path. Keep earlier backing images in place. If QEMU exits with an error, the temporary image is left in place for inspection.
 
 Start a VM
 ~~~~~~~~~~
 
-Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" start` to create (if needed) and start the persistent writable :code:`live-checkpoint.qcow2` image. Changes made during this run are retained and included in the next checkpoint.
+Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" start` to create (if needed) and start the persistent writable :code:`live-checkpoint.qcow2` image. This is separate from the timestamped :code:`live-checkpoint-<UTC>.qcow2` copy used by the checkpoint workflow.
 
 Branching off
 ~~~~~~~~~~~~~
