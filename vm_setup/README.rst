@@ -187,13 +187,152 @@ Setup
 Agentic Firewall VM
 ~~~~~~~~~~~~~~~~~~~
 
+Based on :ref:`openwrt-base`, this VM is used for making sure the agent can't escape. It is a normal VM, but it is connected to the internet, and it is allowed to connect to the development VM. 
+
+It has two network interfaces, one connected to the internet, and one connected to the development VM. It is configured to block all traffic from the development VM to the internet, and to allow traffic from the development VM to the firewall VM.
+
+Unlike :ref:`openwrt-base`, we may use checkpointing on this VM, but mostly we should be going from scratch with ansible.
+
 Setup
 ^^^^^
 
+These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs; a separate 20G disk is mounted as OpenWrt's writable :code:`/overlay` (extroot), so no online root-filesystem resize is needed. Ansible Core runs inside the OpenWrt firewall VM only; do not install or run it on the Windows host. Keep the QEMU console open during setup; the playbook replaces OpenWrt's network and firewall configuration.
+
+1. In Windows Command Prompt, download and prepare the OpenWrt disk:
+
+   .. code-block:: bat
+
+      mkdir "C:\VirtualMachines\AgenticFirewall"
+      cd /d "C:\VirtualMachines\AgenticFirewall"
+      curl.exe -L -o openwrt.img.gz "https://downloads.openwrt.org/releases/25.12.4/targets/x86/64/openwrt-25.12.4-x86-64-generic-squashfs-combined.img.gz"
+      python -c "import gzip,shutil; src=gzip.open('openwrt.img.gz','rb'); dst=open('openwrt.img','wb'); shutil.copyfileobj(src,dst); src.close(); dst.close()"
+      qemu-img.exe convert -f raw -O qcow2 openwrt.img openwrt-system.qcow2
+      qemu-img.exe create -f qcow2 openwrt-extroot.qcow2 20G
+
+2. Start OpenWrt with a temporary host-forward to its SSH service. This first boot uses `eth0` for the QEMU user-mode WAN and `eth1` for the private agent network:
+
+   .. code-block:: bat
+
+      qemu-system-x86_64.exe ^
+      -m 2048 -smp 2 -accel whpx ^
+      -drive file="C:\VirtualMachines\AgenticFirewall\openwrt-system.qcow2",format=qcow2,if=virtio ^
+      -drive file="C:\VirtualMachines\AgenticFirewall\openwrt-extroot.qcow2",format=qcow2,if=virtio ^
+      -netdev user,id=wan,hostfwd=tcp:127.0.0.1:6476-10.0.2.15:22 ^
+      -device virtio-net-pci,netdev=wan ^
+      -netdev socket,id=agent-lan,listen=127.0.0.1:12345 ^
+      -device virtio-net-pci,netdev=agent-lan ^
+      -display sdl
+
+3. In the OpenWrt QEMU console, set the root password and use DHCP on the initial LAN interface so the VM can reach the Internet through QEMU:
+
+   .. code-block:: console
+
+      passwd
+      uci set network.lan.proto='dhcp'
+      uci commit network
+      /etc/init.d/network restart
+
+4. From a second Windows Command Prompt, connect to OpenWrt and set up the 20G disk as its writable overlay:
+
+   .. code-block:: bat
+
+      ssh.exe -p 6476 root@127.0.0.1
+
+   In the OpenWrt shell, install the extroot tools, format the second disk, copy the existing overlay to it, and configure it to mount as :code:`/overlay` at boot:
+
+   .. code-block:: console
+
+      apk update
+      apk add block-mount kmod-fs-ext4 e2fsprogs python3 python3-pip openssh-client
+      mkfs.ext4 -F /dev/vdb
+      mkdir -p /mnt/extroot
+      mount /dev/vdb /mnt/extroot
+      tar -C /overlay -cf - . | tar -C /mnt/extroot -xf -
+      UUID="$(block info /dev/vdb | sed -n 's/.*UUID="\([^"]*\)".*/\1/p')"
+      test -n "$UUID" || { echo "Could not determine extroot UUID"; exit 1; }
+      uci -q delete fstab.extroot
+      uci set fstab.extroot='mount'
+      uci set fstab.extroot.target='/overlay'
+      uci set fstab.extroot.uuid="$UUID"
+      uci set fstab.extroot.fstype='ext4'
+      uci set fstab.extroot.enabled='1'
+      uci commit fstab
+      umount /mnt/extroot
+      poweroff
+
+   OpenWrt powers off and QEMU exits. In Windows Command Prompt, start it again with the same disks and temporary SSH forward:
+
+   .. code-block:: bat
+
+      qemu-system-x86_64.exe ^
+      -m 2048 -smp 2 -accel whpx ^
+      -drive file="C:\VirtualMachines\AgenticFirewall\openwrt-system.qcow2",format=qcow2,if=virtio ^
+      -drive file="C:\VirtualMachines\AgenticFirewall\openwrt-extroot.qcow2",format=qcow2,if=virtio ^
+      -netdev user,id=wan,hostfwd=tcp:127.0.0.1:6476-10.0.2.15:22 ^
+      -device virtio-net-pci,netdev=wan ^
+      -netdev socket,id=agent-lan,listen=127.0.0.1:12345 ^
+      -device virtio-net-pci,netdev=agent-lan ^
+      -display sdl
+
+   After OpenWrt boots, reconnect from another Windows Command Prompt and verify the 20G overlay is mounted:
+
+   .. code-block:: bat
+
+      ssh.exe -p 6476 root@127.0.0.1
+
+   In the OpenWrt shell:
+
+   .. code-block:: console
+
+      df -h /overlay
+
+5. Install Ansible and copy the project checkout to OpenWrt. If the agent needs Git over SSH, edit :code:`agentic-vars.yml` on Windows before copying it; add only approved provider hostnames to :code:`agentic_openwrt_git_ssh_hosts`. Git HTTPS is disabled by default.
+
+   On OpenWrt:
+
+   .. code-block:: console
+
+      python3 -m pip install --break-system-packages "ansible-core>=2.20"
+
+   In Windows Command Prompt:
+
+   .. code-block:: bat
+
+      scp.exe -O -P 6476 -r "C:\VirtualMachines\fictional-parakeet-ansible" root@127.0.0.1:/root/
+
+6. In the OpenWrt shell, install the project's Ansible collections and apply the firewall configuration:
+
+   .. code-block:: console
+
+      cd /root/fictional-parakeet-ansible
+      ansible-galaxy collection install -r configs/collections/requirements.yml
+      ansible-playbook agentic.yml
+
+   The playbook runs locally on OpenWrt as root. It replaces the network and firewall configuration; keep the QEMU console available.
 
 Startup
 ~~~~~~~
 
+After setup, stop QEMU and restart OpenWrt with both disks attached and the final host-forward. The host port is forwarded only from loopback to OpenWrt's WAN port 6475, which OpenWrt forwards to the agent VM:
+
+.. code-block:: bat
+
+   qemu-system-x86_64.exe ^
+   -m 2048 -smp 2 -accel whpx ^
+   -drive file="C:\VirtualMachines\AgenticFirewall\openwrt-system.qcow2",format=qcow2,if=virtio ^
+   -drive file="C:\VirtualMachines\AgenticFirewall\openwrt-extroot.qcow2",format=qcow2,if=virtio ^
+   -netdev user,id=wan,hostfwd=tcp:127.0.0.1:6475-10.0.2.15:6475 ^
+   -device virtio-net-pci,netdev=wan ^
+   -netdev socket,id=agent-lan,listen=127.0.0.1:12345 ^
+   -device virtio-net-pci,netdev=agent-lan ^
+   -display sdl
+
+Start the firewall VM before the agent VM. The agent VM must connect its only network interface to the same socket network and must not have a user-mode or bridged network interface:
+
+.. code-block:: bat
+
+   -netdev socket,id=agent-lan,connect=127.0.0.1:12345
+   -device virtio-net-pci,netdev=agent-lan,mac=52:54:00:ac:10:02
 
 
 
