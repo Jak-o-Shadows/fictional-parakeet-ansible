@@ -1,6 +1,6 @@
 import argparse
 import os
-import pathlib.Pathlib
+import pathlib
 import datetime
 import os
 import shutil
@@ -219,7 +219,7 @@ def main() -> int:
     )
 
     args = parser.parse_args()
-    dir_vm = args.vm_dir.expanduser()
+    dir_vm = args.dir_vm.expanduser()
 
     os.makedirs(dir_vm, exist_ok=True)
 
