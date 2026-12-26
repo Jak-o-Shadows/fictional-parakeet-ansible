@@ -3,7 +3,6 @@ import os
 import pathlib
 import datetime
 import os
-import shutil
 import subprocess
 import sys
 
@@ -122,7 +121,7 @@ def checkpoint(dir_vm: pathlib.Path) -> int:
     Checkpoint the current VM.
 
     Steps:
-     1. Create a temporarily-named checkpoint by copying the current image.
+     1. Create a temporarily-named qcow2 overlay backed by the current image.
      2. Launch the VM from that checkpoint & let the user update
      3. After shutdown, prompt the user to promote the checkpoint to the current image.
        * If the user declines, delete the temporary checkpoint and leave the current image unchanged.
@@ -150,10 +149,19 @@ def checkpoint(dir_vm: pathlib.Path) -> int:
             "temporary image before starting another checkpoint."
         )
 
-    print(f"Copying current checkpoint {filepath_current_base.name} to {filepath_temp_checkpoint.name}.")
-    shutil.copy2(filepath_current_base, filepath_temp_checkpoint)
+    print(f"Creating {filepath_temp_checkpoint.name} backed by {filepath_current_base.name}.")
+    result = subprocess.run(
+        [
+            QEMU_IMG_EXE,
+            "create",
+            "-f", "qcow2", "-b", str(filepath_current_base),
+            "-F", "qcow2", str(filepath_temp_checkpoint),
+        ]
+    )
+    if result.returncode != 0:
+        return result.returncode
 
-    print("The VM will start from the temporary copy. Update, then shut it down.")
+    print("The VM will start from the temporary overlay. Update, then shut it down.")
     return_code = launch_vm(filepath_temp_checkpoint, snapshot=False)
     if return_code != 0:
         print(
@@ -215,7 +223,7 @@ def main() -> int:
     # `checkpoint` Subcommand
     commands.add_parser(
         "checkpoint",
-        help="update a temporary copy and promote it after confirmation",
+        help="update a temporary overlay and promote it after confirmation",
     )
 
     args = parser.parse_args()

@@ -6,26 +6,37 @@ These are kept SIMPLE. Basic batch scripts, or python scripts.
 
 ## Using `manage.py`
 
-Install QEMU for Windows and Python. Add `qemu-system-x86_64.exe` and `qemu-img.exe` to `PATH`.
+Install Python and QEMU for Windows. Add `qemu-system-x86_64.exe` and `qemu-img.exe` to `PATH`.
 
-### Install
+Run these commands from this `vm_setup` directory. Each command requires `--dir-vm` before the subcommand; it names the directory for that VM's disk images.
 
-Use `python manage.py --vm-dir C:\VirtualMachines\YourNewFolder install --iso filepath_iso`
+### Install a VM
 
-### Checkpointing
+Create a disk and launch the installer with `python manage.py --dir-vm "C:\VirtualMachines\YourNewFolder" install --iso "C:\path\to\installer.iso"`.
 
-The Python script keeps dated checkpoints and records the current one in `current.txt`. Existing checkpoint files are not overwritten. Before the pointer file exists, it uses `almalinux-live-checkpoint.qcow2` if present, otherwise `almalinux.qcow2`.
+The disk is `installed.qcow2` and defaults to 10G. Set `--disk-size` after `install` to choose another size, for example `--disk-size 40G`.
 
- 1. From the repository root, run `python manage.py checkpoint`.
- 2. The script copies the current checkpoint to `alma-linux-checkpoint-temp.qcow2` and boots that copy.
- 3. In Alma Linux, run `sudo dnf update -y`, reboot if needed, then shut down the VM.
- 4. When prompted, enter `y` to promote the temporary image to a new dated checkpoint, or press Enter to discard it and keep the previous checkpoint.
+### Checkpoint before updating
 
-### Start
+1. Run `python manage.py --dir-vm "C:\VirtualMachines\YourNewFolder" checkpoint`.
+2. The script creates `checkpoint-temp.qcow2` as a qcow2 overlay backed by the current image, then boots the overlay. On the first checkpoint, the backing image is `installed.qcow2`.
+3. Update the guest VM, then shut it down.
+4. When prompted, enter `y` to promote the temporary image, or press Enter to discard it and keep the previous image.
 
-Run `python manage.py start` to start the current checkpoint in snapshot mode. Changes made during this session are discarded when the VM exits.
+On promotion, the temporary image is renamed to `checkpoint-<UTC date and time>.qcow2`, and its filename is recorded in `current.txt`. Each checkpoint depends on its backing image, so keep the base image and all earlier checkpoints in place. If QEMU exits with an error, the temporary image is left in place for inspection.
 
-Use `manage.py` for installation, starts, and checkpoints; it selects the current checkpoint automatically. Pass `--dir-vm "path"` before the command.
+### Start a VM
+
+Start the current image in snapshot mode with `python manage.py --dir-vm "C:\VirtualMachines\YourNewFolder" start`. Changes made during this run are discarded when the VM exits.
+
+### Branching off
+
+**TODO CHECK THIS**
+
+Shut down the source VM. Choose the checkpoint file you want to branch from.
+Create a separate directory and copy the checkpoint into it as installed.qcow2. In PowerShell, for example: New-Item -ItemType Directory -Force "C:\VirtualMachines\AlmaLinux-Branch" then qemu-img convert -p -f qcow2 -O qcow2 "C:\VirtualMachines\AlmaLinux\<checkpoint-file>.qcow2" "C:\VirtualMachines\AlmaLinux-Branch\installed.qcow2".
+Before connecting the clone to a shared network, give it a unique hostname and regenerate its machine ID and SSH host keys.
+Start the copied disk as a normal writable VM. You can then use manage.py checkpoint with the branch directory to make dated updates for that VM.
 
 
 ## Specific VMs
@@ -34,18 +45,19 @@ Use `manage.py` for installation, starts, and checkpoints; it selects the curren
 
 A basic Alma-Linux install. Used for providing an up to date baseline for other roles.
 
-#### Setup
+#### Install
 
- TODO: Copied an old one, so havent'run this yet
-
+TODO: Haven't actually un this yet, so can't put it in.
 
 #### Checkpointing
 
-`python manage.py --vm-dir C:\VirtualMachines\AlmaLinux\ checkpoint`
+ 1. Run `python manage.py --dir-vm "C:\VirtualMachines\AlmaLinux" checkpoint`
+ 2. In the guest, run `sudo dnf update -y`, reboot if needed, then shut it down.
+ 3. Confirm promotion when prompted to make the updated image current.
 
 #### Start
 
-`python manage.py --vm-dir C:\VirtualMachines\AlmaLinux\ start`
+`python manage.py --dir-vm "C:\VirtualMachines\AlmaLinux" start`
 
 
 ### Agentic Dev VM
