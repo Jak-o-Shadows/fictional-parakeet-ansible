@@ -6,6 +6,8 @@ This role prepares a host to run an OpenWRT firewall/router VM using libvirt.
 
 It installs and starts the required virtualization stack, downloads an OpenWRT image when configured, and can define/start a VM with two virtual NICs.
 
+This role targets a RHEL-style Linux/libvirt hypervisor; it does not configure QEMU on Windows or configure OpenWrt inside the guest. 
+
 Note that services from the host are put on the LAN side.
 
 ## Assumptions

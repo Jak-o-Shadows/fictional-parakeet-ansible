@@ -1,0 +1,19 @@
+---
+- name: Configure the dedicated OpenWrt agent firewall
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - agentic-vars.yml
+  roles:
+    - role: community.openwrt.init
+      vars:
+        openwrt_install_recommended_packages: false
+    - agentic_openwrt
+
+- name: Configure the agent development VM
+  hosts: agentic_dev
+  become: true
+  roles:
+    - sshd
+    - remote_vscode

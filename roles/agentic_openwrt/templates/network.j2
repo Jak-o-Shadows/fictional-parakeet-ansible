@@ -1,0 +1,15 @@
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config interface 'wan'
+	option device '{{ agentic_openwrt_wan_device }}'
+	option proto 'dhcp'
+
+config interface 'agentic'
+	option device '{{ agentic_openwrt_agent_device }}'
+	option proto 'static'
+	option ipaddr '{{ agentic_openwrt_agent_address }}'
+	option netmask '{{ agentic_openwrt_agent_netmask }}'

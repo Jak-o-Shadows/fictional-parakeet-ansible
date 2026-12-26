@@ -1,3 +1,5 @@
 collections:
+  - name: community.openwrt
+    version: 1.14.0
   - name: devsec.hardening
   - name: community.libvirt

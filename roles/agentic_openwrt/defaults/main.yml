@@ -1,0 +1,31 @@
+---
+# QEMU must attach its first NIC (WAN) to user-mode networking and its second
+# NIC (agent LAN) to the private socket network shared with the agent VM.
+agentic_openwrt_wan_device: eth0
+agentic_openwrt_agent_device: eth1
+
+agentic_openwrt_agent_address: 192.168.100.1
+agentic_openwrt_agent_netmask: 255.255.255.0
+agentic_openwrt_agent_vm_address: 192.168.100.2
+agentic_openwrt_agent_vm_mac: "52:54:00:ac:10:02"
+agentic_openwrt_dhcp_start: 100
+agentic_openwrt_dhcp_limit: 100
+
+# SSH is the default Git transport. HTTPS Git access is separate and disabled by
+# default so public repositories cannot be fetched anonymously over HTTPS.
+agentic_openwrt_git_ssh_hosts: []
+agentic_openwrt_git_https_hosts: []
+
+agentic_openwrt_package_hosts:
+  - pypi.org
+  - files.pythonhosted.org
+  - conan.io
+  - center.conan.io
+  - center2.conan.io
+agentic_openwrt_package_ports:
+  - 80
+  - 443
+
+# QEMU user-mode networking should bind this host-forward to loopback only.
+agentic_openwrt_ssh_port: 6475
+agentic_openwrt_enable_ssh_forward: true

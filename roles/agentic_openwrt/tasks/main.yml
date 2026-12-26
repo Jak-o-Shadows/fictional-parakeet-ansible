@@ -1,0 +1,55 @@
+---
+- name: Validate agent network settings
+  assert:
+    that:
+      - agentic_openwrt_wan_device != agentic_openwrt_agent_device
+      - agentic_openwrt_agent_address is match("^[0-9.]+$")
+      - agentic_openwrt_agent_vm_address is match("^[0-9.]+$")
+      - agentic_openwrt_agent_vm_mac is match("^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$")
+      - agentic_openwrt_ssh_port | int > 0
+      - agentic_openwrt_ssh_port | int < 65536
+    fail_msg: "Check the QEMU NIC names, agent LAN addresses, MAC, and SSH port."
+
+- name: Validate allowed repository and package hostnames
+  assert:
+    that:
+      - item is match("^[A-Za-z0-9.-]+$")
+    fail_msg: "Allowed destinations must be hostnames, not URLs or paths: {{ item }}"
+  loop: "{{ agentic_openwrt_git_ssh_hosts + agentic_openwrt_git_https_hosts + agentic_openwrt_package_hosts }}"
+
+- name: Install nftset DNS and prompted SSH authentication support
+  community.openwrt.apk:
+    name:
+      - dnsmasq-full
+      - sshpass
+    state: present
+    update_cache: true
+
+- name: Install dedicated agent network configuration
+  community.openwrt.template:
+    src: network.j2
+    dest: /etc/config/network
+    mode: '0600'
+  notify: Restart OpenWrt network
+
+- name: Install dedicated agent DHCP and DNS configuration
+  community.openwrt.template:
+    src: dhcp.j2
+    dest: /etc/config/dhcp
+    mode: '0600'
+  notify: Restart dnsmasq
+
+- name: Install default-deny agent firewall configuration
+  community.openwrt.template:
+    src: firewall.j2
+    dest: /etc/config/firewall
+    mode: '0600'
+  notify: Restart OpenWrt firewall
+
+- name: Validate generated OpenWrt firewall rules
+  community.openwrt.command:
+    cmd: fw4 check
+  changed_when: false
+
+- name: Apply OpenWrt configuration changes
+  meta: flush_handlers

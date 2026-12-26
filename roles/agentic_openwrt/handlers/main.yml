@@ -1,0 +1,15 @@
+---
+- name: Restart OpenWrt network
+  community.openwrt.service:
+    name: network
+    state: restarted
+
+- name: Restart dnsmasq
+  community.openwrt.service:
+    name: dnsmasq
+    state: restarted
+
+- name: Restart OpenWrt firewall
+  community.openwrt.service:
+    name: firewall
+    state: restarted

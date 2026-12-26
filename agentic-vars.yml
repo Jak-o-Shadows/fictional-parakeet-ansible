@@ -1,0 +1,9 @@
+---
+# Add the provider hosts used by approved SSH remotes.
+# Example for git@github.com:owner/repository.git:
+# agentic_openwrt_git_ssh_hosts:
+#   - github.com
+agentic_openwrt_git_ssh_hosts: []
+
+# Keep empty unless Git over HTTPS is explicitly required.
+agentic_openwrt_git_https_hosts: []
