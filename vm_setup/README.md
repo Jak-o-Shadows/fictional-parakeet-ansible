@@ -11,22 +11,25 @@ A basic Alma-Linux install. Used for providing an up to date baseline for other 
 
 ### Setup
 
- 1. Run `alma-linux-create.bat`. Install it. Reboot several times an update.
- 2. Create initial checkpoint. To do this, copy the new `almalinux.qcow2` to `almalinux-live-checkpoint.qcow2`, e.g. with `cp almalinux.qcow2 almalinux-live-checkpoint.qcow2`. This is required because the checkpoint script overwrites the latest *live* version with the latest checkpoint.
-
+1. Install QEMU for Windows and Python 3. Add `qemu-system-x86_64.exe` and `qemu-img.exe` to `PATH`.
+2. Put `AlmaLinux-10.1-x86_64-dvd.iso` in `C:\VirtualMachines\AlmaLinux`.
+3. From the repository root, run `py -3 .\vm_setup\alma_linux.py install`. Complete the Alma Linux installer; the script creates `almalinux.qcow2`.
+4. Create the first updated checkpoint with `py -3 .\vm_setup\alma_linux.py checkpoint`.
 
 ### Checkpointing
 
-Checkpointing is used to provide up to date package versions. To do a checkpoint:
+The Python script keeps dated checkpoints and records the current one in `almalinux-current.txt`. Existing checkpoint files are not overwritten. Before the pointer file exists, it uses `almalinux-live-checkpoint.qcow2` if present, otherwise `almalinux.qcow2`.
 
- 1. Start the VM
- 2. Update (e.g. `dnf update -y`)
- 3. Run `alma-linux-checkpoint.bat` 
-
+1. From the repository root, run `py -3 .\vm_setup\alma_linux.py checkpoint`.
+2. The script copies the current checkpoint to `alma-linux-checkpoint-temp.qcow2` and boots that copy.
+3. In Alma Linux, run `sudo dnf update -y`, reboot if needed, then shut down the VM.
+4. When prompted, enter `y` to promote the temporary image to a new dated checkpoint, or press Enter to discard it and keep the previous checkpoint.
 
 ### Start
 
-To start the VM, run `alma-linux-start.bat`
+Run `py -3 .\vm_setup\alma_linux.py start` to start the current checkpoint in snapshot mode. Changes made during this session are discarded when the VM exits.
+
+Use `alma_linux.py` for installation, starts, and checkpoints; it selects the current checkpoint automatically. Pass `--vm-dir "path"` before the command if the image directory is not `C:\VirtualMachines\AlmaLinux`.
 
 ## Agentic Dev VM
 
