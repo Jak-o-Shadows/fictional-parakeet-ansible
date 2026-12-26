@@ -1,3 +1,4 @@
+===============
 Virtual Machines
 ================
 
@@ -5,22 +6,26 @@ This folder contains the scripts for running & checkpointing some virtual machin
 
 These are kept SIMPLE. Basic batch scripts, or python scripts.
 
+.. contents::
+  :depth: 3
+  :local:
+
 Using :code:`manage.py`
------------------------
+=======================
 
 Install Python and QEMU for Windows. Add :code:`qemu-system-x86_64.exe` and :code:`qemu-img.exe` to :code:`PATH`.
 
 Run these commands from this :code:`vm_setup` directory. Each command requires :code:`--dir-vm` before the subcommand; it names the directory for that VM's disk images.
 
 Install a VM
-~~~~~~~~~~~~
+------------
 
 Create a disk and launch the installer with :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" install --iso "C:\\path\\to\\installer.iso"`.
 
 The disk is :code:`installed.qcow2` and defaults to 10G. Set :code:`--disk-size` after :code:`install` to choose another size, for example :code:`--disk-size 40G`.
 
 Image files and checkpoint workflow
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+-----------------------------------
 
 The diagram shows how the image files relate during an update. The timestamped live-checkpoint is a copy used as the update overlay's backing file. If the current image is itself an overlay, that copy retains its earlier backing-file reference, so keep those earlier images too.
 
@@ -53,7 +58,7 @@ The diagram shows how the image files relate during an update. The timestamped l
 The fixed :code:`live-checkpoint.qcow2` used by :code:`start` is separate and is not part of this checkpoint flow.
 
 Checkpoint before updating
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+--------------------------
 
 1. Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" checkpoint`.
 2. The script copies the current image (the file named by :code:`current.txt`, or :code:`installed.qcow2` initially) to a timestamped read-only :code:`live-checkpoint-<UTC>.qcow2`, then creates :code:`checkpoint-temp.qcow2` as an overlay backed by that copy.
@@ -63,12 +68,12 @@ Checkpoint before updating
 On promotion, :code:`checkpoint-temp.qcow2` is renamed to :code:`checkpoint-<UTC>.qcow2` and made read-only. The old current image is deleted and recreated at the same path as a writable overlay backed by the new checkpoint; :code:`current.txt` records that path. Keep earlier backing images in place. If QEMU exits with an error, the temporary image is left in place for inspection.
 
 Start a VM
-~~~~~~~~~~
+----------
 
 Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" start` to create (if needed) and start the persistent writable :code:`live-checkpoint.qcow2` image. This is separate from the timestamped :code:`live-checkpoint-<UTC>.qcow2` copy used by the checkpoint workflow.
 
 Branching off
-~~~~~~~~~~~~~
+-------------
 
 Create a disposable VM from a promoted checkpoint without reinstalling. The branch is a small writable overlay; the checkpoint and its backing files remain shared and unchanged.
 
@@ -101,39 +106,103 @@ Create a disposable VM from a promoted checkpoint without reinstalling. The bran
    Because :code:`current.txt` names the existing :code:`live-checkpoint.qcow2`, :code:`start` uses that file directly. Guest changes are stored in the branch overlay.
 
 Specific VMs
-------------
+============
+
+.. _alma-linux-base:
 
 Alma-Linux
-~~~~~~~~~~
+----------
 
 A basic Alma-Linux install. Used for providing an up to date baseline for other roles.
 
 Install
-^^^^^^^
+~~~~~~~
 
 TODO: Haven't actually un this yet, so can't put it in.
 
 Checkpointing
-^^^^^^^^^^^^^
+~~~~~~~~~~~~~
 
 1. Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\AlmaLinux" checkpoint`
 2. In the guest, run :code:`sudo dnf update -y`, reboot if needed, then shut it down.
 3. Confirm promotion when prompted to make the updated image current.
 
 Start
-^^^^^
+~~~~~
 
 :code:`python manage.py --dir-vm "C:\\VirtualMachines\\AlmaLinux" start`
 
+.. _openwrt-base:
+
+OpenWRT VM
+----------
+
+A basic install of OpenWRT. Used as the base for testing the firewall role, and for doing the agentic-firewall-vm
+
+Install
+~~~~~~~
+
+TODO: Haven't actually un this yet, so can't put it in.
+
+Checkpointing
+~~~~~~~~~~~~~
+
+Checkpointing is not required, as we do not update, we just reinstall from scratch each time.
+
+Start
+~~~~~
+
+:code:`python manage.py --dir-vm "C:\\VirtualMachines\\OpenWRT" start`
+
+
+
+
+
+
+.. _agentic-vms:
+
 Agentic Dev VM
+--------------
+
+The Agentic AI virtual machiese are used for **SAFE** agentic development. It consists of two VMs:
+
+ * The development VM (:ref:`agentic-dev-vm`)
+ * The firewall VM (:ref:`agentic-firewall-vm`)
+
+The development VM is used for running the agentic AI code, while the firewall VM is used for making sure the agent can't escape. They are separate because you can't trust agents/myself to get the blockign robust enough.
+
+.. _agentic-dev-vm:
+
+Development VM
 ~~~~~~~~~~~~~~
 
-This VM is used
+Based on :ref:`alma-linux-base`, this VM is used for running the agentic AI code. It is a normal VM, but it is not connected to the internet, and it is not allowed to connect to the internet. It is only allowed to connect to the firewall VM. Development occurs via the VS Code Remote SSH extension.
 
+Setup
+^^^^^
+
+
+.. _agentic-firewall-vm:
 
 Agentic Firewall VM
 ~~~~~~~~~~~~~~~~~~~
 
+Setup
+^^^^^
+
+
+Startup
+~~~~~~~
+
+
+
+
+
+
+.. _ansible-alma-linux-tester:
 
 Ansible Tester
-~~~~~~~~~~~~~~
+--------------
+
+Based on :ref:`alma-linux-base`, this VM is used for testing the ansible scripts.
+
