@@ -10,10 +10,3 @@
       vars:
         openwrt_install_recommended_packages: false
     - agentic_openwrt
-
-- name: Configure the agent development VM
-  hosts: agentic_dev
-  become: true
-  roles:
-    - sshd
-    - remote_vscode

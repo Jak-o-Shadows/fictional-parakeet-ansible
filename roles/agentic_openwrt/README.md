@@ -2,31 +2,21 @@
 
 This role runs **on the dedicated OpenWrt VM**. It is separate from `firewall_vm`, which provisions OpenWrt guests on a Linux/libvirt hypervisor. The agentic OpenWrt VM and agent VM are expected to run under QEMU on the Windows host; QEMU networking is configured outside Ansible.
 
-The role replaces the dedicated OpenWrt VM's `/etc/config/network`, `/etc/config/dhcp`, and `/etc/config/firewall`. Do not apply it to the normal household router. Keep the QEMU console available while applying the initial network configuration.
+The role manages network, DHCP/DNS, and firewall configuration on the dedicated OpenWrt VM. It replaces `/etc/config/network` and `/etc/config/firewall`, and configures DHCP/DNS through UCI. It is not suitable as a normal household router. Keep the QEMU console available while applying the initial network configuration.
 
 ## Ansible runner
 
-Ansible must already be installed on OpenWrt before this playbook can run; Ansible cannot bootstrap
-itself. The OpenWrt VM is both the Ansible control node and the local target, so it needs Python,
-`ansible-core` 2.20 or newer, and enough writable storage for Ansible, collections, and the project
-checkout. The `community.openwrt` collection does not remove the control node's Python requirement.
-Install the collections from `configs/collections/requirements.yml` as well. This role uses
-`community.openwrt.init`, `community.openwrt.apk`, `community.openwrt.template`,
-`community.openwrt.command`, and `community.openwrt.service`; it installs `dnsmasq-full` for
-DNS-populated nftables sets and `sshpass` for prompted SSH-password authentication.
-The collection supplies the OpenWrt Ansible modules; the agent-specific UCI policy in these
-templates is project configuration and is not a policy preset from the collection.
+Ansible must already be installed on OpenWrt before this playbook can run; Ansible cannot bootstrap itself. The OpenWrt VM is both the Ansible control node and the local target, so it needs Python, `ansible-core` 2.20 or newer, and enough writable storage for Ansible, collections, and the project checkout. Install the collections from `configs/collections/requirements.yml` as well. This role uses `community.openwrt.init`, `community.openwrt.apk`, `community.openwrt.uci`, `community.openwrt.template`, `community.openwrt.command`, and `community.openwrt.service`; it installs `dnsmasq-full` for DNS-populated nftables sets.
 
-Run `agentic.yml` as root on OpenWrt with `inventory-agentic.ini`. Replace `CHANGE_ME` with the
-existing non-root Linux account on the agent VM. Supply SSH and become passwords when prompted; do
-not store them in the repository:
+The collection supplies the OpenWrt Ansible modules; the agent-specific policy is project configuration, not a policy preset from the collection. This playbook configures OpenWrt only; it does not SSH into or provision the agent VM.
+
+Run `agentic.yml` as root on OpenWrt:
 
 ```text
-ansible-playbook -i inventory-agentic.ini agentic.yml --ask-pass --ask-become-pass
+ansible-playbook agentic.yml
 ```
 
-Set `agentic_openwrt_git_ssh_hosts` in `agentic-vars.yml` to the provider hostnames needed by
-approved SSH remotes. It is empty by default so Git access remains blocked until explicitly configured.
+Set `agentic_openwrt_git_ssh_hosts` in `agentic-vars.yml` to the provider hostnames needed by approved SSH remotes. It is empty by default so Git access remains blocked until explicitly configured.
 
 ## QEMU network contract
 

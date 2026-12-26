@@ -17,11 +17,10 @@
     fail_msg: "Allowed destinations must be hostnames, not URLs or paths: {{ item }}"
   loop: "{{ agentic_openwrt_git_ssh_hosts + agentic_openwrt_git_https_hosts + agentic_openwrt_package_hosts }}"
 
-- name: Install nftset DNS and prompted SSH authentication support
+- name: Install nftset DNS support
   community.openwrt.apk:
     name:
       - dnsmasq-full
-      - sshpass
     state: present
     update_cache: true
 
@@ -32,11 +31,79 @@
     mode: '0600'
   notify: Restart OpenWrt network
 
-- name: Install dedicated agent DHCP and DNS configuration
-  community.openwrt.template:
-    src: dhcp.j2
-    dest: /etc/config/dhcp
-    mode: '0600'
+- name: Configure agent DHCP and DNS sections through UCI
+  community.openwrt.uci:
+    autocommit: true
+    operations:
+      - command: delete
+        key: dhcp.lan
+      - command: delete
+        key: dhcp.wan
+      - command: delete
+        key: dhcp.odhcpd
+      - command: section
+        config: dhcp
+        type: dnsmasq
+        name: main
+        find:
+          domainneeded: '1'
+        replace: true
+        value:
+          domainneeded: '1'
+          boguspriv: '1'
+          localise_queries: '1'
+          rebind_protection: '1'
+          rebind_localhost: '1'
+          local: /lan/
+          domain: lan
+          expandhosts: '1'
+          authoritative: '1'
+          readethers: '1'
+          leasefile: /tmp/dhcp.leases
+          resolvfile: /tmp/resolv.conf.d/resolv.conf.auto
+          localservice: '1'
+          nftset: >-
+            {{
+              (
+                agentic_openwrt_git_ssh_hosts
+                | map('regex_replace', '^', '/')
+                | map('regex_replace', '$', '/4#inet#fw4#agentic_git_ssh')
+                | list
+              )
+              +
+              (
+                agentic_openwrt_git_https_hosts
+                | map('regex_replace', '^', '/')
+                | map('regex_replace', '$', '/4#inet#fw4#agentic_git_https')
+                | list
+              )
+              +
+              (
+                agentic_openwrt_package_hosts
+                | map('regex_replace', '^', '/')
+                | map('regex_replace', '$', '/4#inet#fw4#agentic_packages')
+                | list
+              )
+            }}
+      - command: section
+        config: dhcp
+        type: dhcp
+        name: agentic
+        replace: true
+        value:
+          interface: agentic
+          start: "{{ agentic_openwrt_dhcp_start }}"
+          limit: "{{ agentic_openwrt_dhcp_limit }}"
+          leasetime: 12h
+      - command: section
+        config: dhcp
+        type: host
+        name: agentic_dev
+        replace: true
+        value:
+          name: agentic-dev
+          mac: "{{ agentic_openwrt_agent_vm_mac }}"
+          ip: "{{ agentic_openwrt_agent_vm_address }}"
   notify: Restart dnsmasq
 
 - name: Install default-deny agent firewall configuration
