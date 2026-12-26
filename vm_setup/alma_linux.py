@@ -118,6 +118,28 @@ def next_checkpoint_path(dir_vm: pathlib.Path) -> pathlib.Path:
 
 
 def checkpoint(dir_vm: pathlib.Path) -> int:
+    """
+    Checkpoint the current VM.
+
+    Steps:
+     1. Create a temporarily-named checkpoint by copying the current image.
+     2. Launch the VM from that checkpoint & let the user update
+     3. After shutdown, prompt the user to promote the checkpoint to the current image.
+       * If the user declines, delete the temporary checkpoint and leave the current image unchanged.
+
+    This order is required, as checkpoints MAY NOT change. They are also REQUIRED TO CONTINUE TO EXIST.
+    Hence we cannot update a temporary one, then checkpoint - we must checkpoint first, then update the checkpoint.
+
+    Parameters
+    ----------
+    dir_vm :
+        Directory containing the VM images.
+
+    Returns
+    -------
+    int
+        Return code from QEMU, or 0 if the checkpoint was promoted successfully.
+    """
 
     filepath_current_base = current_image(dir_vm)
     filepath_temp_checkpoint = dir_vm / FILENAME_TEMP_DISK
