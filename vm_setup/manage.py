@@ -177,11 +177,9 @@ def checkpoint(dir_vm: pathlib.Path) -> int:
         if filepath.exists():
             raise FileExistsError(f"{filepath} already exists. Remove that image before starting another checkpoint.")
 
-    # Must snapshot the current image to use as a backing file
-    result = create_overlay(filepath_current_base, filepath_live_checkpoint)
+    # Must copy the current image to use as a backing file
+    shutil.copy2(filepath_current_base, filepath_live_checkpoint)
     filepath_live_checkpoint.chmod(stat.S_IREAD)
-    if result != 0:
-        return result
 
     # Then create the overlay which we will update and promote if the user confirms
     print(f"Creating {filepath_temp_checkpoint.name} backed by {filepath_live_checkpoint.name}.")
