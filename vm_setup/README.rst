@@ -70,12 +70,35 @@ Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" start`
 Branching off
 ~~~~~~~~~~~~~
 
-**TODO CHECK THIS**
+Create a disposable VM from a promoted checkpoint without reinstalling. The branch is a small writable overlay; the checkpoint and its backing files remain shared and unchanged.
 
-Shut down the source VM. Choose the checkpoint file you want to branch from.
-Create a separate directory and copy the checkpoint into it as :code:`installed.qcow2`. In PowerShell, for example: :code:`New-Item -ItemType Directory -Force "C:\\VirtualMachines\\AlmaLinux-Branch"` then :code:`qemu-img convert -p -f qcow2 -O qcow2 "C:\\VirtualMachines\\AlmaLinux\\<checkpoint-file>.qcow2" "C:\\VirtualMachines\\AlmaLinux-Branch\\installed.qcow2"`.
-Before connecting the clone to a shared network, give it a unique hostname and regenerate its machine ID and SSH host keys.
-Start the copied disk as a normal writable VM. You can then use :code:`manage.py checkpoint` with the branch directory to make dated updates for that VM.
+1. Shut down the source VM. Choose a promoted :code:`checkpoint-<UTC>.qcow2` and keep its backing files in their existing locations.
+2. Create a directory for the branch:
+
+   .. code-block:: bat
+
+      mkdir "C:\VirtualMachines\AlmaLinux-Test01"
+
+3. Create :code:`live-checkpoint.qcow2` in the branch directory as an overlay backed by the chosen checkpoint. Replace the checkpoint filename below with the actual file:
+
+   .. code-block:: bat
+
+      qemu-img.exe create -f qcow2 -b "C:\VirtualMachines\AlmaLinux\checkpoint-<UTC>.qcow2" -F qcow2 "C:\VirtualMachines\AlmaLinux-Test01\live-checkpoint.qcow2"
+
+   The absolute backing path lets the branch live in a separate directory. Do not copy or modify the checkpoint.
+4. Set :code:`current.txt` to name the branch image:
+
+   .. code-block:: bat
+
+      echo live-checkpoint.qcow2 > "C:\VirtualMachines\AlmaLinux-Test01\current.txt"
+
+5. Start the branch VM:
+
+   .. code-block:: bat
+
+      python manage.py --dir-vm "C:\VirtualMachines\AlmaLinux-Test01" start
+
+   Because :code:`current.txt` names the existing :code:`live-checkpoint.qcow2`, :code:`start` uses that file directly. Guest changes are stored in the branch overlay.
 
 Specific VMs
 ------------
