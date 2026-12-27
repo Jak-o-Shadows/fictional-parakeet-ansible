@@ -4,3 +4,4 @@ collections:
   - name: https://github.com/dev-sec/ansible-collection-hardening.git
     type: git
   - name: https://github.com/ansible-collections/community.libvirt.git
+    type: git
