@@ -243,7 +243,7 @@ These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs
    .. code-block:: console
 
       apk update
-      apk add block-mount kmod-fs-ext4 e2fsprogs python3 python3-pip openssh-client
+      apk add block-mount kmod-fs-ext4 e2fsprogs python3 python3-pip openssh-client git git-http
       mkfs.ext4 -F /dev/vdb
       mkdir -p /mnt/extroot
       mount /dev/vdb /mnt/extroot
@@ -286,21 +286,17 @@ These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs
 
       df -h /overlay
 
-5. Install Ansible and copy the project checkout to OpenWrt. If the agent needs Git over SSH, edit :code:`agentic-vars.yml` on Windows before copying it; add only approved provider hostnames to :code:`agentic_openwrt_git_ssh_hosts`. Git HTTPS is disabled by default.
+5. Install Ansible and download the project checkout to OpenWrt. 
 
    On OpenWrt:
 
    .. code-block:: console
 
       python3 -m pip install --break-system-packages "ansible-core>=2.20"
+      git clone https://github.com/Jak-o-Shadows/fictional-parakeet-ansible.git
 
-   In Windows Command Prompt:
 
-   .. code-block:: bat
-
-      scp.exe -O -P 6476 -r "C:\VirtualMachines\fictional-parakeet-ansible" root@127.0.0.1:/root/
-
-6. In the OpenWrt shell, install the project's Ansible collections and apply the firewall configuration:
+6. In the OpenWrt shell, install the project's Ansible collections and apply the firewall configuration. If the agent needs Git over SSH, edit :code:`agentic-vars.yml` on Windows before copying it; add only approved provider hostnames to :code:`agentic_openwrt_git_ssh_hosts`. Git HTTPS is disabled by default.
 
    .. code-block:: console
 
