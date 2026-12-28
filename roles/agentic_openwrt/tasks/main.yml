@@ -62,29 +62,39 @@
           leasefile: /tmp/dhcp.leases
           resolvfile: /tmp/resolv.conf.d/resolv.conf.auto
           localservice: '1'
-          nftset: >-
-            {{
-              (
-                agentic_openwrt_git_ssh_hosts
-                | map('regex_replace', '^', '/')
-                | map('regex_replace', '$', '/4#inet#fw4#agentic_git_ssh')
-                | list
-              )
-              +
-              (
-                agentic_openwrt_git_https_hosts
-                | map('regex_replace', '^', '/')
-                | map('regex_replace', '$', '/4#inet#fw4#agentic_git_https')
-                | list
-              )
-              +
-              (
-                agentic_openwrt_package_hosts
-                | map('regex_replace', '^', '/')
-                | map('regex_replace', '$', '/4#inet#fw4#agentic_packages')
-                | list
-              )
-            }}
+      - command: section
+        config: dhcp
+        type: ipset
+        name: agentic_git_ssh
+        replace: true
+        value:
+          name: agentic_git_ssh
+          domain: "{{ agentic_openwrt_git_ssh_hosts }}"
+          family: '4'
+          table_family: inet
+          table: fw4
+      - command: section
+        config: dhcp
+        type: ipset
+        name: agentic_git_https
+        replace: true
+        value:
+          name: agentic_git_https
+          domain: "{{ agentic_openwrt_git_https_hosts }}"
+          family: '4'
+          table_family: inet
+          table: fw4
+      - command: section
+        config: dhcp
+        type: ipset
+        name: agentic_packages
+        replace: true
+        value:
+          name: agentic_packages
+          domain: "{{ agentic_openwrt_package_hosts }}"
+          family: '4'
+          table_family: inet
+          table: fw4
       - command: section
         config: dhcp
         type: dhcp
