@@ -1,9 +1,3 @@
-- name: Configure common Linux hosts
-  hosts: all:!agentic_firewall
-  become: true
-  roles:
-    - sshd
-    - fail2ban
 
 - name: Prepare the agent development VM for VS Code Remote SSH
   hosts: agentic_dev
@@ -11,16 +5,20 @@
   roles:
     - remote_vscode
 
-- hosts: storage
-#  roles:
-#  - snapraid_mergerfs
-#  - samba
+- name: Configure Storage VM
+  hosts: storage
+  become: true
+  roles:
+  - sshd
+  - fail2ban
+  - snapraid_mergerfs
+  - samba
 
 - hosts: firewall_router
   roles:
     - firewall_vm
 
-- name: Configure the dedicated OpenWrt agent firewall
+- name: Configure the dedicated OpenWrt agentic firewall
   hosts: agentic_firewall
   connection: local
   gather_facts: false

@@ -352,13 +352,9 @@ These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs
       git clone https://github.com/Jak-o-Shadows/fictional-parakeet-ansible.git
 
 
-6. Configure :code:`agentic-vars.yml` before applying the firewall policy. To bootstrap the development VM as described above, add :code:`github.com` to :code:`agentic_openwrt_git_https_hosts`. If AlmaLinux uses a third-party mirrorlist endpoint, add only the selected trusted mirror hostnames to :code:`agentic_openwrt_package_hosts` or configure DNF to use :code:`repo.almalinux.org`. These rules allow traffic to hostnames, not particular GitHub repositories. Git HTTPS is otherwise disabled by default; Git SSH provider hostnames can be configured separately in :code:`agentic_openwrt_git_ssh_hosts`.
+6. To bootstrap the development VM as described above, add :code:`github.com` to :code:`agentic_openwrt_git_https_hosts`. These rules allow traffic to hostnames, not particular GitHub repositories. Git HTTPS is otherwise disabled by default; Git SSH provider hostnames can be configured separately in :code:`agentic_openwrt_git_ssh_hosts`.
 
    Edit the file in the Windows checkout, then from its repository root copy it to OpenWrt from a Windows Command Prompt:
-
-   .. code-block:: bat
-
-      scp.exe -P 6476 .\agentic-vars.yml root@127.0.0.1:/root/fictional-parakeet-ansible/agentic-vars.yml
 
    In the OpenWrt shell, install the project's Ansible collections and apply the firewall configuration:
 
