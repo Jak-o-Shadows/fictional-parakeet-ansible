@@ -61,7 +61,7 @@
 
 
 - name: Load vfio modules
-  modprobe:
+  community.general.modprobe:
     name: "{{ item }}"
     state: present
   loop:
