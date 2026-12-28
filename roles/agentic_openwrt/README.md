@@ -8,12 +8,13 @@ The role manages network, DHCP/DNS, and firewall configuration on the dedicated 
 
 Ansible must already be installed on OpenWrt before this playbook can run; Ansible cannot bootstrap itself. The OpenWrt VM is both the Ansible control node and the local target, so it needs Python, `ansible-core` 2.20 or newer, and enough writable storage for Ansible, collections, and the project checkout. Install the collections from `configs/collections/requirements.yml` as well. This role uses `community.openwrt.init`, `community.openwrt.apk`, `community.openwrt.uci`, `community.openwrt.template`, `community.openwrt.command`, and `community.openwrt.service`; it installs `dnsmasq-full` for DNS-populated nftables sets.
 
-The collection supplies the OpenWrt Ansible modules; the agent-specific policy is project configuration, not a policy preset from the collection. This playbook configures OpenWrt only; it does not SSH into or provision the agent VM.
+The collection supplies the OpenWrt Ansible modules; the agent-specific policy is project configuration, not a policy preset from the collection. The OpenWrt firewall play configures OpenWrt only; it does not SSH into or provision the agent VM.
 
-Run `agentic.yml` as root on OpenWrt:
+Run the unified `site.yml` as root on OpenWrt, using the `agentic_firewall` inventory alias
+so only the OpenWrt firewall play matches:
 
 ```text
-ansible-playbook agentic.yml
+ansible-playbook -i agentic_firewall, -c local site.yml
 ```
 
 Set `agentic_openwrt_git_ssh_hosts` in `agentic-vars.yml` to the provider hostnames needed by approved SSH remotes. It is empty by default so Git access remains blocked until explicitly configured.

@@ -176,10 +176,66 @@ The development VM is used for running the agentic AI code, while the firewall V
 Development VM
 ~~~~~~~~~~~~~~
 
-Based on :ref:`alma-linux-base`, this VM is used for running the agentic AI code. It is a normal VM, but it is not connected to the internet, and it is not allowed to connect to the internet. It is only allowed to connect to the firewall VM. Development occurs via the VS Code Remote SSH extension.
+Based on :ref:`alma-linux-base`, this VM is used for running the agentic AI code. It has no direct Internet interface: all network traffic goes through the firewall VM, which blocks traffic by default and permits only explicitly configured destinations. Development occurs via the VS Code Remote SSH extension.
 
 Setup
 ^^^^^
+
+1. In Windows Command Prompt, list the promoted checkpoints newest first, then choose the first :code:`checkpoint-<UTC>.qcow2` in :code:`C:\VirtualMachines\AlmaLinux`. Create a separate directory and a writable overlay backed by that checkpoint. Do not copy or modify the checkpoint:
+
+   .. code-block:: bat
+
+      dir /b /o-n "C:\VirtualMachines\AlmaLinux\checkpoint-*.qcow2"
+      mkdir "C:\VirtualMachines\AgenticDev"
+      qemu-img.exe create -f qcow2 -b "C:\VirtualMachines\AlmaLinux\checkpoint-<UTC>.qcow2" -F qcow2 "C:\VirtualMachines\AgenticDev\live-checkpoint.qcow2"
+      echo live-checkpoint.qcow2 > "C:\VirtualMachines\AgenticDev\current.txt"
+
+   Replace :code:`checkpoint-<UTC>.qcow2` with the actual newest checkpoint filename. Keep that checkpoint and all of its backing images in place.
+
+2. Ensure the firewall permits the bootstrap traffic needed by the development VM. Its default package allowlist does not include AlmaLinux package mirrors, and Git HTTPS is disabled by default. In :code:`agentic-vars.yml`, add the AlmaLinux repository/mirror hostnames to :code:`agentic_openwrt_package_hosts` and :code:`github.com` to :code:`agentic_openwrt_git_https_hosts`. These are hostname-level rules, not repository-path restrictions. Apply the firewall play as described in the firewall VM setup below.
+
+3. Start the firewall VM first, using its startup command below. Then start the development VM with only the private socket network interface. Do not use :code:`manage.py start` for this VM; that command attaches user-mode network interfaces and would bypass the firewall.
+
+   .. code-block:: bat
+
+      qemu-system-x86_64.exe ^
+      -m 8192 -smp 2 -accel whpx ^
+      -drive file="C:\VirtualMachines\AgenticDev\live-checkpoint.qcow2",format=qcow2 ^
+      -netdev socket,id=agent-lan,connect=127.0.0.1:12345 ^
+      -device virtio-net-pci,netdev=agent-lan,mac=52:54:00:ac:10:02 ^
+      -display sdl
+
+4. Log in at the VM console using the existing sudo-capable, non-root account from the Alma Linux install. Install Git and Python tooling, then install Ansible Core in a virtual environment:
+
+   .. code-block:: console
+
+      sudo dnf install -y git python3-pip
+      python3 -m venv ~/.venvs/ansible
+      source ~/.venvs/ansible/bin/activate
+      python -m pip install --upgrade pip
+      python -m pip install "ansible-core>=2.20"
+
+5. Clone this repository in the VM, install its required collections, and apply the Linux base and VS Code roles locally:
+
+   .. code-block:: console
+
+      git clone https://github.com/Jak-o-Shadows/fictional-parakeet-ansible.git
+      cd fictional-parakeet-ansible
+      ansible-galaxy collection install -r configs/collections/requirements.yml
+      ansible-playbook -i agentic_dev, -c local site.yml
+
+   This run applies :code:`sshd`, :code:`fail2ban`, and :code:`remote_vscode` to the development VM. The :code:`agentic_dev` inventory name selects only the development-host plays. The :code:`remote_vscode` role installs VS Code Server prerequisites; the base roles configure SSH and fail2ban. The roles do not create the Linux user, so keep the existing account and its credentials.
+
+6. Configure VS Code Remote - SSH on Windows to connect through the firewall's loopback forward:
+
+   .. code-block:: text
+
+      Host agentic-dev
+          HostName 127.0.0.1
+          User <existing-linux-user>
+          Port 6475
+
+   Connect to :code:`agentic-dev` using VS Code's Remote - SSH extension. Keep the firewall VM running. The development VM must have no network interface other than the private socket connection shown above.
 
 
 .. _agentic-firewall-vm:
@@ -196,7 +252,7 @@ Unlike :ref:`openwrt-base`, we may use checkpointing on this VM, but mostly we s
 Setup
 ^^^^^
 
-These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs; a separate 20G disk is mounted as OpenWrt's writable :code:`/overlay` (extroot), so no online root-filesystem resize is needed. Ansible Core runs inside the OpenWrt firewall VM only; do not install or run it on the Windows host. Keep the QEMU console open during setup; the playbook replaces OpenWrt's network and firewall configuration.
+These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs; a separate 20G disk is mounted as OpenWrt's writable :code:`/overlay` (extroot), so no online root-filesystem resize is needed. For this two-VM setup, Ansible Core runs locally inside the VM being configured: OpenWrt for its firewall play, and the development VM for its Linux roles. Do not install or run Ansible on the Windows host. Keep the QEMU console open during firewall setup; the play replaces OpenWrt's network and firewall configuration.
 
 1. In Windows Command Prompt, download and prepare the OpenWrt disk:
 
@@ -296,15 +352,23 @@ These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs
       git clone https://github.com/Jak-o-Shadows/fictional-parakeet-ansible.git
 
 
-6. In the OpenWrt shell, install the project's Ansible collections and apply the firewall configuration. If the agent needs Git over SSH, edit :code:`agentic-vars.yml` on Windows before copying it; add only approved provider hostnames to :code:`agentic_openwrt_git_ssh_hosts`. Git HTTPS is disabled by default.
+6. Configure :code:`agentic-vars.yml` before applying the firewall policy. To bootstrap the development VM as described above, add :code:`github.com` to :code:`agentic_openwrt_git_https_hosts`, and add the AlmaLinux package-repository/mirror hostnames needed by DNF to :code:`agentic_openwrt_package_hosts`. These rules allow traffic to hostnames, not particular GitHub repositories. Git HTTPS is otherwise disabled by default; Git SSH provider hostnames can be configured separately in :code:`agentic_openwrt_git_ssh_hosts`.
+
+   Edit the file in the Windows checkout, then from its repository root copy it to OpenWrt from a Windows Command Prompt:
+
+   .. code-block:: bat
+
+      scp.exe -P 6476 .\agentic-vars.yml root@127.0.0.1:/root/fictional-parakeet-ansible/agentic-vars.yml
+
+   In the OpenWrt shell, install the project's Ansible collections and apply the firewall configuration:
 
    .. code-block:: console
 
       cd /root/fictional-parakeet-ansible
       ansible-galaxy collection install -r configs/collections/requirements.yml
-      ansible-playbook agentic.yml
+      ansible-playbook -i agentic_firewall, -c local site.yml
 
-   The playbook runs locally on OpenWrt as root. It replaces the network and firewall configuration; keep the QEMU console available.
+   The firewall play runs locally on OpenWrt as root. It replaces the network and firewall configuration; keep the QEMU console available.
 
 Startup
 ~~~~~~~

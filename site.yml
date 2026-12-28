@@ -1,8 +1,15 @@
-- hosts: all
+- name: Configure common Linux hosts
+  hosts: all:!agentic_firewall
   become: true
   roles:
-  - sshd
-  - fail2ban
+    - sshd
+    - fail2ban
+
+- name: Prepare the agent development VM for VS Code Remote SSH
+  hosts: agentic_dev
+  become: true
+  roles:
+    - remote_vscode
 
 - hosts: storage
 #  roles:
@@ -11,7 +18,19 @@
 
 - hosts: firewall_router
   roles:
-  - firewall_vm
+    - firewall_vm
+
+- name: Configure the dedicated OpenWrt agent firewall
+  hosts: agentic_firewall
+  connection: local
+  gather_facts: false
+  vars_files:
+    - agentic-vars.yml
+  roles:
+    - role: community.openwrt.init
+      vars:
+        openwrt_install_recommended_packages: false
+    - agentic_openwrt
 
 #- hosts: other_group
 #  roles:
