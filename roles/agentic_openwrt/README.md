@@ -42,7 +42,9 @@ Agent LAN:   -netdev socket,id=agent-lan,connect=127.0.0.1:12345
 The agent network can reach only the OpenWrt DNS/DHCP services and configured destination hosts.
 OpenWrt's management services are rejected from the agent network. Git SSH on TCP 22 is allowed
 only to `agentic_openwrt_git_ssh_hosts`. Git HTTPS on TCP 443 is independently configured and
-disabled by default. Package TCP 80/443 is allowed only to `agentic_openwrt_package_hosts`.
+disabled by default. A hostname listed for both Git transports populates both transport sets from
+one DNS mapping; hostnames unique to one list remain limited to that transport. Package TCP 80/443
+is allowed only to `agentic_openwrt_package_hosts`.
 
 The package allowlist is DNS/IP based, not URL-aware. A shared CDN address may serve other
 hostnames too. Default allowed include:

@@ -70,7 +70,7 @@
         value:
           name:
             - agentic_git_ssh
-          domain: "{{ agentic_openwrt_git_ssh_hosts }}"
+          domain: "{{ agentic_openwrt_git_ssh_hosts | difference(agentic_openwrt_git_https_hosts) }}"
           family: '4'
           table_family: inet
           table: fw4
@@ -82,7 +82,20 @@
         value:
           name:
             - agentic_git_https
-          domain: "{{ agentic_openwrt_git_https_hosts }}"
+          domain: "{{ agentic_openwrt_git_https_hosts | difference(agentic_openwrt_git_ssh_hosts) }}"
+          family: '4'
+          table_family: inet
+          table: fw4
+      - command: section
+        config: dhcp
+        type: ipset
+        name: agentic_git_shared
+        replace: true
+        value:
+          name:
+            - agentic_git_ssh
+            - agentic_git_https
+          domain: "{{ agentic_openwrt_git_ssh_hosts | intersect(agentic_openwrt_git_https_hosts) }}"
           family: '4'
           table_family: inet
           table: fw4
