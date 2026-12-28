@@ -9,7 +9,7 @@
 
 - name: Ensure firewalld is running
   service:
-    name: firewalld
+    name: ansible.posix.firewalld
     state: started
     enabled: yes
 
