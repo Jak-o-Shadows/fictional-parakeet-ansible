@@ -30,6 +30,14 @@
         openwrt_install_recommended_packages: false
     - agentic_openwrt
 
+- name: Configure the agentic development VM
+  hosts: agentic_dev
+  become: true
+  roles:
+    - sshd
+    - fail2ban
+    - remote_vscode
+
 #- hosts: other_group
 #  roles:
   # Placeholder for other roles in the future 
