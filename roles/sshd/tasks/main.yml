@@ -9,12 +9,12 @@
 
 - name: Ensure firewalld is running
   service:
-    name: ansible.posix.firewalld
+    name: firewalld
     state: started
     enabled: yes
 
 - name: Open SSH ports in firewalld
-  firewalld:
+  ansible.posix.firewalld:
     port: "{{ item }}/tcp"
     permanent: true
     state: enabled
