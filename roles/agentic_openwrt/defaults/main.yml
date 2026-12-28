@@ -17,11 +17,31 @@ agentic_openwrt_git_ssh_hosts: []
 agentic_openwrt_git_https_hosts: []
 
 agentic_openwrt_package_hosts:
-  - pypi.org
+  # PyPI
   - files.pythonhosted.org
-  - conan.io
-  - center.conan.io
+  - pypi.org
+  # Current Conan Center remote (center.conan.io is frozen).
   - center2.conan.io
+  # Cargo registry, crate downloads, and Rustup toolchains
+  - index.crates.io
+  - sh.rustup.rs
+  - static.crates.io
+  - static.rust-lang.org
+  # Conda defaults and community channels
+  - conda.anaconda.org
+  - repo.anaconda.com
+  # Fixed official AlmaLinux repository endpoint. Mirrorlists may return
+  # third-party mirror hostnames that must be allowed separately.
+  # AU ones are included already
+  - repo.almalinux.org
+  - alma.mirror.serversaustralia.com.au
+  - mirror.internet.asn.au
+  - mirror.aarnet.edu.au
+  # npm
+  - registry.npmjs.org
+  # Ansible Galaxy
+  - galaxy.ansible.com
+
 agentic_openwrt_package_ports:
   - 80
   - 443

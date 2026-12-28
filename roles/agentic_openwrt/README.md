@@ -42,7 +42,17 @@ Agent LAN:   -netdev socket,id=agent-lan,connect=127.0.0.1:12345
 The agent network can reach only the OpenWrt DNS/DHCP services and configured destination hosts.
 OpenWrt's management services are rejected from the agent network. Git SSH on TCP 22 is allowed
 only to `agentic_openwrt_git_ssh_hosts`. Git HTTPS on TCP 443 is independently configured and
-disabled by default. Package TCP 80/443 is allowed only to the configured PyPI and Conan hosts.
+disabled by default. Package TCP 80/443 is allowed only to `agentic_openwrt_package_hosts`.
+
+The package allowlist is DNS/IP based, not URL-aware. A shared CDN address may serve other
+hostnames too. Default allowed include:
+ * PyPi
+ * Conan Centre
+ * Crates.io & Rust toolchains
+ * Conda defaults & community channels
+ * AlmaLinux repos (including AU mirrors)
+ * NPM
+
 IPv6 forwarding is not enabled.
 
 Set `agentic_openwrt_git_ssh_hosts` to the hostnames used by approved SSH remotes, for example
@@ -52,9 +62,6 @@ private repository. Git HTTPS is disabled by default because it would permit una
 of public repositories on the allowed provider. Enabling HTTPS is a deliberate broader-access
 choice; this role does not inspect HTTPS paths.
 
-The package allowlist is DNS/IP based, not URL-aware. A shared CDN address may serve other
-hostnames too; exact package or version allowlisting requires a package proxy or mirror.
-
 ## Variables
 
 - `agentic_openwrt_wan_device`, `agentic_openwrt_agent_device`: OpenWrt NIC names (`eth0`, `eth1`).
@@ -62,5 +69,5 @@ hostnames too; exact package or version allowlisting requires a package proxy or
 - `agentic_openwrt_agent_vm_address`, `agentic_openwrt_agent_vm_mac`: agent VM DHCP reservation.
 - `agentic_openwrt_git_ssh_hosts`: Git SSH provider hostnames; empty by default.
 - `agentic_openwrt_git_https_hosts`: Git HTTPS provider hostnames; empty by default.
-- `agentic_openwrt_package_hosts`: allowed PyPI/Conan hostnames.
+- `agentic_openwrt_package_hosts`: allowed package registry and distribution hostnames.
 - `agentic_openwrt_ssh_port`: forwarded SSH port (`6475`).

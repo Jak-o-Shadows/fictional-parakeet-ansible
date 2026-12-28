@@ -192,7 +192,7 @@ Setup
 
    Replace :code:`checkpoint-<UTC>.qcow2` with the actual newest checkpoint filename. Keep that checkpoint and all of its backing images in place.
 
-2. Ensure the firewall permits the bootstrap traffic needed by the development VM. Its default package allowlist does not include AlmaLinux package mirrors, and Git HTTPS is disabled by default. In :code:`agentic-vars.yml`, add the AlmaLinux repository/mirror hostnames to :code:`agentic_openwrt_package_hosts` and :code:`github.com` to :code:`agentic_openwrt_git_https_hosts`. These are hostname-level rules, not repository-path restrictions. Apply the firewall play as described in the firewall VM setup below.
+2. Ensure the firewall permits the bootstrap traffic needed by the development VM.
 
 3. Start the firewall VM first, using its startup command below. Then start the development VM with only the private socket network interface. Do not use :code:`manage.py start` for this VM; that command attaches user-mode network interfaces and would bypass the firewall.
 
@@ -352,7 +352,7 @@ These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs
       git clone https://github.com/Jak-o-Shadows/fictional-parakeet-ansible.git
 
 
-6. Configure :code:`agentic-vars.yml` before applying the firewall policy. To bootstrap the development VM as described above, add :code:`github.com` to :code:`agentic_openwrt_git_https_hosts`, and add the AlmaLinux package-repository/mirror hostnames needed by DNF to :code:`agentic_openwrt_package_hosts`. These rules allow traffic to hostnames, not particular GitHub repositories. Git HTTPS is otherwise disabled by default; Git SSH provider hostnames can be configured separately in :code:`agentic_openwrt_git_ssh_hosts`.
+6. Configure :code:`agentic-vars.yml` before applying the firewall policy. To bootstrap the development VM as described above, add :code:`github.com` to :code:`agentic_openwrt_git_https_hosts`. If AlmaLinux uses a third-party mirrorlist endpoint, add only the selected trusted mirror hostnames to :code:`agentic_openwrt_package_hosts` or configure DNF to use :code:`repo.almalinux.org`. These rules allow traffic to hostnames, not particular GitHub repositories. Git HTTPS is otherwise disabled by default; Git SSH provider hostnames can be configured separately in :code:`agentic_openwrt_git_ssh_hosts`.
 
    Edit the file in the Windows checkout, then from its repository root copy it to OpenWrt from a Windows Command Prompt:
 
