@@ -10,7 +10,7 @@ import sys
 
 
 FILENAME_INSTALL = "installed.qcow2"
-FILENAME_LIVE_CHECKPOINT = "live-checkpoint.qcow2"
+FILENAME_LIVE = "live.qcow2"
 FILENAME_CURRENT_LOG = "current.txt"
 FILENAME_TEMP_DISK = "checkpoint-temp.qcow2"
 DEFAULT_DISK_SIZE = "10G"
@@ -223,18 +223,18 @@ def checkpoint(dir_vm: pathlib.Path) -> int:
 
 def start(dir_vm: pathlib.Path) -> int:
     filepath_current = current_image(dir_vm)
-    filepath_live_checkpoint = dir_vm / FILENAME_LIVE_CHECKPOINT
+    filepath_live = dir_vm / FILENAME_LIVE
 
-    if not filepath_live_checkpoint.exists():
+    if not filepath_live.exists():
         print(
-            f"Creating {filepath_live_checkpoint.name} backed by "
+            f"Creating {filepath_live.name} backed by "
             f"{filepath_current.name}."
         )
-        result = create_overlay(filepath_current, filepath_live_checkpoint)
+        result = create_overlay(filepath_current, filepath_live)
         if result != 0:
             return result
 
-    return launch_vm(filepath_live_checkpoint, snapshot=False)
+    return launch_vm(filepath_live, snapshot=False)
 
 
 def main() -> int:

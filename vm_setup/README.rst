@@ -55,10 +55,12 @@ The diagram shows how the image files relate during an update. The timestamped l
      current_after -> current_txt [label="record filename"];
    }
 
-The fixed :code:`live-checkpoint.qcow2` used by :code:`start` is separate and is not part of this checkpoint flow.
+The fixed :code:`live.qcow2` used by :code:`start` is separate and is not part of this checkpoint flow.
 
 Checkpoint before updating
 --------------------------
+
+.. todo:: This workflow doesn't work for first use. It isn't making the new "live.qcow2" overlay 
 
 1. Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" checkpoint`.
 2. The script copies the current image (the file named by :code:`current.txt`, or :code:`installed.qcow2` initially) to a timestamped read-only :code:`live-checkpoint-<UTC>.qcow2`, then creates :code:`checkpoint-temp.qcow2` as an overlay backed by that copy.
@@ -70,7 +72,7 @@ On promotion, :code:`checkpoint-temp.qcow2` is renamed to :code:`checkpoint-<UTC
 Start a VM
 ----------
 
-Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" start` to create (if needed) and start the persistent writable :code:`live-checkpoint.qcow2` image. This is separate from the timestamped :code:`live-checkpoint-<UTC>.qcow2` copy used by the checkpoint workflow.
+Run :code:`python manage.py --dir-vm "C:\\VirtualMachines\\YourNewFolder" start` to create (if needed) and start the persistent writable :code:`live.qcow2` image. This is separate from the timestamped :code:`live-checkpoint-<UTC>.qcow2` copy used by the checkpoint workflow.
 
 Branching off
 -------------
@@ -84,18 +86,18 @@ Create a disposable VM from a promoted checkpoint without reinstalling. The bran
 
       mkdir "C:\VirtualMachines\AlmaLinux-Test01"
 
-3. Create :code:`live-checkpoint.qcow2` in the branch directory as an overlay backed by the chosen checkpoint. Replace the checkpoint filename below with the actual file:
+3. Create :code:`live.qcow2` in the branch directory as an overlay backed by the chosen checkpoint. Replace the checkpoint filename below with the actual file:
 
    .. code-block:: bat
 
-      qemu-img.exe create -f qcow2 -b "C:\VirtualMachines\AlmaLinux\checkpoint-<UTC>.qcow2" -F qcow2 "C:\VirtualMachines\AlmaLinux-Test01\live-checkpoint.qcow2"
+      qemu-img.exe create -f qcow2 -b "C:\VirtualMachines\AlmaLinux\checkpoint-<UTC>.qcow2" -F qcow2 "C:\VirtualMachines\AlmaLinux-Test01\live.qcow2"
 
    The absolute backing path lets the branch live in a separate directory. Do not copy or modify the checkpoint.
 4. Set :code:`current.txt` to name the branch image:
 
    .. code-block:: bat
 
-      echo live-checkpoint.qcow2 > "C:\VirtualMachines\AlmaLinux-Test01\current.txt"
+      echo live.qcow2 > "C:\VirtualMachines\AlmaLinux-Test01\current.txt"
 
 5. Start the branch VM:
 
@@ -103,7 +105,7 @@ Create a disposable VM from a promoted checkpoint without reinstalling. The bran
 
       python manage.py --dir-vm "C:\VirtualMachines\AlmaLinux-Test01" start
 
-   Because :code:`current.txt` names the existing :code:`live-checkpoint.qcow2`, :code:`start` uses that file directly. Guest changes are stored in the branch overlay.
+   Because :code:`current.txt` names the existing :code:`live.qcow2`, :code:`start` uses that file directly. Guest changes are stored in the branch overlay.
 
 Specific VMs
 ============
@@ -183,12 +185,13 @@ Setup
 
 1. In Windows Command Prompt, list the promoted checkpoints newest first, then choose the first :code:`checkpoint-<UTC>.qcow2` in :code:`C:\VirtualMachines\AlmaLinux`. Create a separate directory and a writable overlay backed by that checkpoint. Do not copy or modify the checkpoint:
 
+.. note:: Full file paths may be neccessary
+
    .. code-block:: bat
 
-      dir /b /o-n "C:\VirtualMachines\AlmaLinux\checkpoint-*.qcow2"
       mkdir "C:\VirtualMachines\AgenticDev"
-      qemu-img.exe create -f qcow2 -b "C:\VirtualMachines\AlmaLinux\checkpoint-<UTC>.qcow2" -F qcow2 "C:\VirtualMachines\AgenticDev\live-checkpoint.qcow2"
-      echo live-checkpoint.qcow2 > "C:\VirtualMachines\AgenticDev\current.txt"
+      qemu-img.exe create -f qcow2 -b "C:\VirtualMachines\AlmaLinux\checkpoint-<UTC>.qcow2" -F qcow2 "C:\VirtualMachines\AgenticDev\live.qcow2"
+      echo live.qcow2 > "C:\VirtualMachines\AgenticDev\current.txt"
 
    Replace :code:`checkpoint-<UTC>.qcow2` with the actual newest checkpoint filename. Keep that checkpoint and all of its backing images in place.
 
@@ -200,7 +203,7 @@ Setup
 
       qemu-system-x86_64.exe ^
       -m 8192 -smp 2 -accel whpx ^
-      -drive file="C:\VirtualMachines\AgenticDev\live-checkpoint.qcow2",format=qcow2 ^
+      -drive file="C:\VirtualMachines\AgenticDev\live.qcow2",format=qcow2 ^
       -netdev socket,id=agent-lan,connect=127.0.0.1:12345 ^
       -device virtio-net-pci,netdev=agent-lan,mac=52:54:00:ac:10:02 ^
       -display sdl
