@@ -355,9 +355,9 @@ These steps run OpenWrt 25.12.4 on QEMU on Windows. The system image is squashfs
       git clone https://github.com/Jak-o-Shadows/fictional-parakeet-ansible.git
 
 
-6. To bootstrap the development VM as described above, add :code:`github.com` to :code:`agentic_openwrt_git_https_hosts`. These rules allow traffic to hostnames, not particular GitHub repositories. Git HTTPS is otherwise disabled by default; Git SSH provider hostnames can be configured separately in :code:`agentic_openwrt_git_ssh_hosts`.
+6. The current :code:`agentic-vars.yml` allows Git over HTTPS and SSH to :code:`github.com`, so the development VM can clone and push repositories. This is host-wide access; the firewall cannot distinguish GitHub repository paths. Private-repository access and push permissions depend on credentials configured in the development VM. A GitHub App with scoped permissions is a future TODO in the agentic OpenWrt role README.
 
-   Edit the file in the Windows checkout, then from its repository root copy it to OpenWrt from a Windows Command Prompt:
+   Ensure this :code:`agentic-vars.yml` is present in the OpenWrt checkout before applying the firewall configuration:
 
    In the OpenWrt shell, install the project's Ansible collections and apply the firewall configuration:
 
