@@ -32,8 +32,9 @@ agentic_openwrt_package_hosts:
   - repo.anaconda.com
   # Fixed official AlmaLinux repository endpoint. Mirrorlists may return
   # third-party mirror hostnames that must be allowed separately.
-  # AU ones are included already
+  # AU ones are included already - probably too widely, but we can probably trust em.
   - repo.almalinux.org
+  - mirrors.almalinux.org
   - alma.mirror.serversaustralia.com.au
   - mirror.internet.asn.au
   - mirror.aarnet.edu.au
