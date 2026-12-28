@@ -11,8 +11,8 @@
   roles:
   - sshd
   - fail2ban
-  - snapraid_mergerfs
-  - samba
+#  - snapraid_mergerfs
+#  - samba
 
 - hosts: firewall_router
   roles:
