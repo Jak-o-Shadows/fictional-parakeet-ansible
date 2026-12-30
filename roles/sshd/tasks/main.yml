@@ -2,6 +2,12 @@
   include_role:
     name: devsec.hardening.ssh_hardening
 
+- name: Restart sshd to apply hardening
+  ansible.builtin.service:
+    name: sshd
+    state: restarted
+    enabled: yes
+
 - name: Ensure firewalld is installed
   package:
     name: firewalld

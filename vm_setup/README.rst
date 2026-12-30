@@ -240,6 +240,16 @@ Setup
 
    Connect to :code:`agentic-dev` using VS Code's Remote - SSH extension. Keep the firewall VM running. The development VM must have no network interface other than the private socket connection shown above.
 
+   To connect from a plain Windows Command Prompt instead of VS Code, run:
+
+   .. code-block:: bat
+
+      ssh.exe -p 6475 <existing-linux-user>@127.0.0.1
+
+   Prerequisites:
+   * Start the firewall VM before the development VM.
+   * The development VM's sshd must be listening on port 6475; the :code:`sshd` role configures this via :code:`ssh_server_ports`.
+
 
 .. _agentic-firewall-vm:
 

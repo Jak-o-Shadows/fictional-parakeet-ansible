@@ -1,7 +1,0 @@
----
-# Temporary broad Git transport access to GitHub; this is not repository-scoped.
-agentic_openwrt_git_ssh_hosts:
-  - github.com
-
-agentic_openwrt_git_https_hosts:
-  - github.com
