@@ -38,6 +38,10 @@ agentic_openwrt_package_hosts:
   - alma.mirror.serversaustralia.com.au
   - mirror.internet.asn.au
   - mirror.aarnet.edu.au
+  # Need EPEL for fail2ban
+  # Hopefully the AU mirrors are handled the same as almalinux
+  - mirrors.fedoraproject.org
+  - dl.fedoraproject.org
   # npm
   - registry.npmjs.org
   # Ansible Galaxy
