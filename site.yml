@@ -1,13 +1,15 @@
 
 - name: Prepare the agent development VM for VS Code Remote SSH
   hosts: agentic_dev
-  become: true
+  become: yes
   roles:
     - remote_vscode
+    - sshd
+    - fail2ban
 
 - name: Configure Storage VM
   hosts: storage
-  become: true
+  become: yes
   roles:
   - sshd
   - fail2ban
@@ -32,7 +34,7 @@
 
 - name: Configure the agentic development VM
   hosts: agentic_dev
-  become: true
+  become: yes
   roles:
     - sshd
     - fail2ban
