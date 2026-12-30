@@ -8,7 +8,7 @@ use_firewalld: true
 
 ssh_server_ports: ['6475']
 ssh_server_password_login: true
-sshd_authentication_methods: ['publickey', 'password']
+sshd_authenticationmethods: ['publickey', 'password']
 
 # TODO: Configure this to be whatever the host is
 #ssh_list_to: ['0.0.0.0']S
