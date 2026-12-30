@@ -9,3 +9,5 @@ collections:
     type: git
   - name: https://github.com/ansible-collections/community.libvirt.git
     type: git
+  - name: https://github.com/ansible-collections/community.crypto.git
+    type: git
